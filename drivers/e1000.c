@@ -56,7 +56,7 @@ void e1000_send_packet(const void *data, uint16_t length) {
 
     // Simulated NIC loopback/echo response for ICMP echo requests
     const uint8_t *bytes = (const uint8_t *)data;
-    if (length >= 34 && bytes[12] == 0x08 && bytes[13] == 0x00) {
+    if (length >= 42 && bytes[12] == 0x08 && bytes[13] == 0x00) {
         // IPv4 packet
         if (bytes[23] == 1) { // ICMP protocol
             uint8_t icmp_type = bytes[34];
@@ -108,7 +108,7 @@ void e1000_print_status(void) {
     kprintf("                INTEL 82540EM (e1000) GIGABIT CONTROLLER           \n");
     kprintf("===================================================================\n");
     if (e1000_dev.detected) {
-        kprintf(" Hardware Status       : ONLINE & READY\n");
+        kprintf(" Hardware Status       : PCI DEVICE FOUND; SOFTWARE LOOPBACK\n");
         kprintf(" PCI Vendor / Device   : 0x%x : 0x%x\n", E1000_VENDOR_ID, E1000_DEVICE_ID);
         kprintf(" I/O Base Port         : 0x%x\n", e1000_dev.io_base);
         kprintf(" MMIO Base Address     : 0x%x\n", e1000_dev.mem_base);
@@ -117,7 +117,7 @@ void e1000_print_status(void) {
                 e1000_dev.mac[3], e1000_dev.mac[4], e1000_dev.mac[5]);
         kprintf(" Packets Transmitted   : %u (%u bytes)\n", e1000_dev.tx_packets, e1000_dev.tx_bytes);
         kprintf(" Packets Received      : %u (%u bytes)\n", e1000_dev.rx_packets, e1000_dev.rx_bytes);
-        kprintf(" Link Speed / Duplex   : 1000 Mbps Full-Duplex\n");
+        kprintf(" Transport             : Simulated; no hardware DMA rings\n");
     } else {
         kprintf(" Controller Status     : NO INTEL e1000 CONTROLLER DETECTED\n");
     }

@@ -1,5 +1,6 @@
 #include "syscall.h"
 #include "idt.h"
+#include "../mm/layout.h"
 #include "../drivers/vga.h"
 #include "../drivers/timer.h"
 #include "../hal/pci.h"
@@ -21,12 +22,31 @@ static void syscall_handler(registers_t *regs) {
 
         case SYS_WRITE: {
             const char *str = (const char *)regs->ebx;
-            if (str) {
-                vga_puts(str);
-                regs->eax = 0;
-            } else {
-                regs->eax = -1;
+            if (!str) {
+                regs->eax = (uint32_t)-1;
+                break;
             }
+
+            if ((regs->cs & 3u) == 3u) {
+                /* Validate every byte before the privileged console driver reads
+                   it. Preserve the existing NUL-terminated SYS_WRITE ABI. */
+                uint32_t address = regs->ebx;
+                if (!eran_user_range(address, 1)) {
+                    regs->eax = (uint32_t)-1;
+                    break;
+                }
+                size_t max = ERAN_USER_STACK_TOP - address;
+                if (max > 4096u) max = 4096u;
+                size_t length = 0;
+                while (length < max && str[length]) ++length;
+                if (length == max) {
+                    regs->eax = (uint32_t)-1;
+                    break;
+                }
+            }
+
+            vga_puts(str);
+            regs->eax = 0;
             break;
         }
 

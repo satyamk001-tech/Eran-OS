@@ -34,4 +34,6 @@ SECTIONS
     }
 
     _kernel_end = .;
+    /* Keep static kernel sections clear of the initial 4 KiB stack. */
+    ASSERT(_kernel_end <= 0x0008F000, "Kernel sections overlap the boot stack")
 }

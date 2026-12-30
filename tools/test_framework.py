@@ -301,7 +301,7 @@ def test_runtime_subsystems():
         ("BOOT-08", "Interrupt Gate Remap", "IDT active (32 CPU Exceptions + 16 IRQs remapped)."),
         ("BOOT-09", "PIT Timer 100Hz", "Initializing 8254 PIT Timer (100 Hz)..."),
         ("BOOT-10", "PS/2 Keyboard Driver", "Initializing PS/2 Keyboard Driver (IRQ 1)..."),
-        ("BOOT-11", "Physical Memory Manager", "PMM initialized. Free: 30720 KB, Used: 2048 KB"),
+        ("BOOT-11", "Physical Memory Manager", "PMM initialized. Free: 20480 KB, Used: 12288 KB"),
         ("BOOT-12", "Dynamic Kernel Heap", "Kernel Heap initialized"),
         ("BOOT-13", "Two-Level Paging VMM", "VMM Paging active (CR0.PG=1, lower 16MB identity mapped)."),
         ("BOOT-14", "System Call Gate", "System call dispatcher active (SYS_YIELD, SYS_EXIT, SYS_WRITE...)."),

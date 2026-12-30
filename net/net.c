@@ -107,7 +107,7 @@ void net_print_ifconfig(void) {
     kprintf("                    NETWORK INTERFACE CONFIGURATION (eth0)         \n");
     kprintf("===================================================================\n");
     kprintf(" Link Status           : %s (Intel 82540EM e1000)\n",
-            e1000_is_detected() ? "UP & RUNNING" : "UP (VIRTUAL EMULATION)");
+            e1000_is_detected() ? "SIMULATED (PCI DEVICE FOUND)" : "NO NIC DETECTED");
     kprintf(" Hardware MAC Address  : %x:%x:%x:%x:%x:%x\n",
             local_net.mac[0], local_net.mac[1], local_net.mac[2],
             local_net.mac[3], local_net.mac[4], local_net.mac[5]);
@@ -116,7 +116,7 @@ void net_print_ifconfig(void) {
     kprintf(" Default Gateway       : %s\n", gw_buf);
     kprintf(" Primary DNS Server    : %s\n", dns_buf);
     kprintf(" MTU Size              : 1500 bytes\n");
-    kprintf(" Routing Mode          : Direct L2/L3 Packet Dispatch\n");
+    kprintf(" Routing Mode          : Local software demonstration (not live network)\n");
     kprintf("===================================================================\n");
 }
 
@@ -125,6 +125,7 @@ int net_ping(const char *ip_str) {
     char fmt_ip[16];
     net_format_ip(target_ip, fmt_ip);
 
+    kprintf("[SIMULATION] ICMP replies are generated locally; no remote host is contacted.\n");
     kprintf("PING %s (56 data bytes):\n", fmt_ip);
 
     int received_count = 0;

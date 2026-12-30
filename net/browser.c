@@ -483,7 +483,7 @@ int browser_navigate(const char *url) {
     } else if (b_strcmp(url, "help") == 0 || b_strcmp(url, "help.html") == 0) {
         b_strcpy(local_vfs_path, "/var/www/help.html");
     } else if (b_strncmp(url, "http://", 7) == 0) {
-        // Real remote TCP HTTP request for numeric IP (e.g. 10.0.2.2 or 192.168.1.1)
+        // Demonstration-only HTTP transport (synthetic response, not a live server).
         const char *host_start = url + 7;
         char host[32];
         int hi = 0;
@@ -516,7 +516,7 @@ int browser_navigate(const char *url) {
         b_strcpy(current_page.lines[0], "== 502 TCP Host Unreachable ==");
         b_strcpy(current_page.lines[1], "--------------------------------------------------------");
         b_strcpy(current_page.lines[2], "Could not establish TCP handshake on port 80.");
-        b_strcpy(current_page.lines[3], "Target IP address did not respond to SYN packet.");
+        b_strcpy(current_page.lines[3], "Local TCP demonstration did not produce a response.");
         b_strcpy(current_page.lines[4], "Links: [ http://eranos.local/ ] | [ search ]");
         current_page.line_count = 5;
         current_page.link_count = 2;

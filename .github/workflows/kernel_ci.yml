@@ -21,6 +21,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq nasm gcc-multilib qemu-system-x86 make python3
 
+      - name: Run host-side memory and ELF regression tests
+        run: make test-core
+
       - name: Compile Bootloader & Kernel Image
         run: |
           make clean
@@ -30,3 +33,6 @@ jobs:
       - name: Execute Automated QEMU Headless Boot Test
         run: |
           python3 tools/test_kernel.py
+
+      - name: Execute Core QEMU Runtime Regression Tests
+        run: python3 tools/test_core_runtime.py
