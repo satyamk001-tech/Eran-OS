@@ -1,5 +1,6 @@
 #include "heap.h"
 #include "pmm.h"
+#include "layout.h"
 #include "vmm.h"
 #include "../drivers/vga.h"
 
@@ -25,7 +26,7 @@ void heap_init(uint32_t start_addr, size_t size) {
 }
 
 void *kmalloc(size_t size) {
-    if (size == 0) return 0;
+    if (size == 0 || size > heap_total_size || size > SIZE_MAX - 7u) return 0;
 
     // Align size to 8 bytes
     size = (size + 7) & ~7;
@@ -34,7 +35,7 @@ void *kmalloc(size_t size) {
     while (curr) {
         if (curr->is_free && curr->size >= size) {
             // Check if block can be split
-            if (curr->size >= size + HEADER_SIZE + 16) {
+            if (curr->size - size >= HEADER_SIZE + 16) {
                 block_header_t *new_block = (block_header_t *)((uint8_t *)curr + HEADER_SIZE + size);
                 new_block->size = curr->size - size - HEADER_SIZE;
                 new_block->is_free = 1;
@@ -223,9 +224,9 @@ int heap_run_mem_test(void) {
     // Test 9: Virtual Memory Management (VMM) Two-Level Paging Remap & TLB Invalidation
     uint32_t vmm_phys = pmm_alloc_page();
     if (vmm_phys != 0) {
-        // Test remap at linear address 0x00E00000 (14 MB)
-        uint32_t test_vaddr = 0x00E00000;
-        vmm_map_page(test_vaddr, vmm_phys, PAGE_PRESENT | PAGE_WRITE | PAGE_USER);
+        // Test remap at linear address the reserved diagnostic page
+        uint32_t test_vaddr = ERAN_VMM_TEST_PAGE;
+        vmm_map_page(test_vaddr, vmm_phys, PAGE_PRESENT | PAGE_WRITE);
         volatile uint32_t *vptr = (volatile uint32_t *)test_vaddr;
         *vptr = 0xCAFEBABE;
         if (*vptr == 0xCAFEBABE) {
@@ -234,8 +235,8 @@ int heap_run_mem_test(void) {
             kprintf("[FAIL] VMM mapped address readback mismatch: %x.\n", *vptr);
             all_passed = 0;
         }
-        // Restore identity mapping for 0x00E00000
-        vmm_map_page(test_vaddr, test_vaddr, PAGE_PRESENT | PAGE_WRITE | PAGE_USER);
+        // Restore the reserved diagnostic page identity mapping
+        vmm_map_page(test_vaddr, test_vaddr, PAGE_PRESENT | PAGE_WRITE);
         pmm_free_page(vmm_phys);
     }
 

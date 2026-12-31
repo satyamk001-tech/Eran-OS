@@ -20,6 +20,7 @@
 #include "../drivers/audio.h"
 #include "../drivers/gfx.h"
 #include "../mm/pmm.h"
+#include "../mm/layout.h"
 #include "../mm/heap.h"
 #include "../mm/vmm.h"
 #include "../hal/pci.h"
@@ -76,13 +77,13 @@ void kmain(void) {
 
     // 6. Initialize Physical Memory Management (Bitmap Allocator)
     kprintf("[KERNEL] Initializing Physical Memory Manager (32 MB RAM)...\n");
-    pmm_init(32768); // 32 MB
+    pmm_init(ERAN_RAM_KB); // fixed 32 MiB bootstrap profile
     kprintf("[KERNEL] PMM initialized. Free: %u KB, Used: %u KB\n",
             pmm_get_free_memory_kb(), pmm_get_used_memory_kb());
 
-    // 7. Initialize Kernel Heap Allocator (4 MB Heap at 2MB Mark)
-    kprintf("[KERNEL] Initializing Kernel Dynamic Heap (0x200000, 4 MB)...\n");
-    heap_init(0x00200000, 4 * 1024 * 1024);
+    // 7. Initialize Kernel Heap Allocator outside the user image arena
+    kprintf("[KERNEL] Initializing Kernel Dynamic Heap (0x800000, 4 MB)...\n");
+    heap_init(ERAN_HEAP_BASE, ERAN_HEAP_SIZE);
     kprintf("[KERNEL] Kernel Heap initialized (%u bytes free).\n", heap_get_free());
 
     // 8. Initialize Virtual Memory Manager & Two-Level Paging

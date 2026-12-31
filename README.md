@@ -16,8 +16,6 @@
 [![Repository](https://img.shields.io/badge/GitHub-satyamk001--tech%2FEran--OS-blue?style=for-the-badge&logo=github)](https://github.com/satyamk001-tech/Eran-OS)
 [![Architecture](https://img.shields.io/badge/Architecture-x86_32--bit_(IA--32)_&_Long_Mode_Ready-orange?style=for-the-badge&logo=intel)](https://github.com/satyamk001-tech/Eran-OS)
 [![Execution Mode](https://img.shields.io/badge/Mode-Protected_Mode_(Ring_0_%2F_Ring_3)-red?style=for-the-badge)](https://github.com/satyamk001-tech/Eran-OS)
-[![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=for-the-badge)](https://github.com/satyamk001-tech/Eran-OS)
-[![Kernel Tests](https://img.shields.io/badge/Kernel_Tests-100%25_Passing-brightgreen?style=for-the-badge)](https://github.com/satyamk001-tech/Eran-OS)
 [![AI Assistant](https://img.shields.io/badge/AI_Assistant-Embedded_Neural_&_Offline_Sandboxed-purple?style=for-the-badge)](https://github.com/satyamk001-tech/Eran-OS)
 
 [Repository](https://github.com/satyamk001-tech/Eran-OS) • [Architecture Guide](docs/architecture.md) • [Boot Process](docs/boot-process.md) • [Roadmap](docs/roadmap.md) • [Hardware Matrix](docs/hardware-compatibility.md) • [AI Specification](docs/ai-architecture.md)
@@ -28,9 +26,13 @@
 
 ## 📖 Executive Summary & Core Vision
 
-**Eran OS** is a custom operating system written from scratch in freestanding C and x86 Assembly. Beginning with a 16-bit Master Boot Record (MBR) boot sector, it establishes total processor control, configures the Global Descriptor Table (GDT), remapped Interrupt Descriptor Table (IDT), and Programmable Interval Timer (PIT), enables two-level Virtual Memory Management (VMM) with identity-mapped paging, dynamically manages physical memory frames (PMM) and a kernel heap, enumerates PCI hardware controllers, mounts a writable Virtual Filesystem (VFS) backed by ATA IDE PIO disk synchronization, executes preemptive multitasking, manages an Intel e1000 Gigabit network stack with full RFC 793 TCP streams (`telnet`, `curl`), powers a calibrated PS/2 mouse driver with sub-pixel desktop precision, provides a **2D Graphical Desktop Workstation** with an intuitive Home Dashboard, hosts an authentic **Nokia 3310 Space Impact** retro game, runs standalone **ELF32 user binaries** in Ring 3 (`run /bin/hello.elf`), and performs offline intent classification using an **embedded micro-neural inference model**.
+**Eran OS** is a custom operating system written from scratch in freestanding C and x86 Assembly. Beginning with a 16-bit Master Boot Record (MBR) boot sector, it establishes total processor control, configures the Global Descriptor Table (GDT), remapped Interrupt Descriptor Table (IDT), and Programmable Interval Timer (PIT), enables two-level Virtual Memory Management (VMM) with identity-mapped paging, dynamically manages physical memory frames (PMM) and a kernel heap, enumerates PCI hardware controllers, mounts a writable Virtual Filesystem (VFS) in RAM (no disk persistence yet), executes preemptive multitasking, includes a simulated e1000/TCP/IP demonstration (`telnet`, `curl`), powers a calibrated PS/2 mouse driver with sub-pixel desktop precision, provides a **2D Graphical Desktop Workstation** with an intuitive Home Dashboard, hosts an authentic **Nokia 3310 Space Impact** retro game, runs standalone **ELF32 user binaries** in Ring 3 (`run /bin/hello.elf`), and performs offline intent classification using an **embedded micro-neural inference model**.
 
-Eran OS is an authentic, bare-metal operating system—not a browser mockup or userland wrapper. Every subsystem is implemented directly at the hardware register and machine-cycle level.
+Eran OS is a freestanding bare-metal operating-system project—not a browser mockup or userland wrapper. Several subsystems are prototypes; networking currently simulates peer responses, and RamFS is not persistent.
+
+### Core safety milestone (v0.5 development candidate)
+
+This upgrade separates physical frame allocation, kernel heap, and the fixed-address user ELF region; checks malformed ELF binaries before loading; restricts Ring 3 page access and console pointers; and prevents unsafely writing to an unmounted disk. Run `make test-core` for the host regression suite, then QEMU tests to validate the actual boot/runtime. See [the next-stage plan](docs/next-stage.md) for limitations and engineering milestones.
 
 ---
 
@@ -152,7 +154,7 @@ Eran OS provides a POSIX-inspired Linux shell environment with standard director
 - **Interactive HTML Web Browser**:
   - HTML parser handling headers, lists, hyperlinks, paragraphs, and dividers.
   - Interactive clickable links, bookmark toolbar (`[Home]`, `[About]`, `[Help]`, `[Search]`, `[Games]`), and URL address bar.
-  - Offline local portal pages (`/var/www/*.html`) and live remote HTTP client via TCP sockets (`http://192.168.1.1`).
+  - Offline local portal pages (`/var/www/*.html`) and simulated HTTP client using a local response fixture (`http://192.168.1.1`).
 - **Offline EranSearch Engine**: Full offline indexed knowledge search engine queried via `browser search <term>`.
 
 ---
@@ -265,9 +267,9 @@ flowchart TD
 - **Ring 3 Execution:** Configures user selectors (`0x1B`, `0x23`) and executes user mode entry via `iretd`.
 - Commands: `run <file.elf>`, `elfinfo <file.elf>`.
 
-### 4. Persistent Storage & Filesystem (`fs/vfs.c`, `drivers/ata.c`, Phase 22)
+### 4. Writable In-Memory Filesystem (`fs/vfs.c`, `drivers/ata.c`, Phase 22)
 - **Dynamic Node Tree:** Mounts hierarchical root `/` with subdirectories and files.
-- **ATA Block Syncing:** Writes are synchronized to the primary ATA IDE disk at LBA sector 1000+ via PIO mode.
+- **Safe RamFS:** Normal writes remain in memory. ATA block access exists separately; disk persistence awaits a mounted filesystem that owns and validates sectors.
 - Commands: `touch <path>`, `write <file> <text>`, `mkdir <path>`, `rm <path>`.
 
 ### 5. Calibrated PS/2 Mouse Driver (`drivers/mouse.c`, Phase 23)
@@ -276,8 +278,8 @@ flowchart TD
 - Commands: `mouse`, `mouse speed <1-4>`.
 
 ### 6. TCP Stream Protocol & BSD Sockets API (`net/tcp.c`, Phase 24)
-- **RFC 793 State Machine:** Manages connection lifecycle (`CLOSED`, `SYN_SENT`, `ESTABLISHED`, `FIN_WAIT`).
-- **Network Clients:** `telnet <ip> <port>` and `curl <ip>` (HTTP/1.1 client over TCP port 80).
+- **Demonstration State Machine:** Models connection lifecycle (`CLOSED`, `SYN_SENT`, `ESTABLISHED`, `FIN_WAIT`).
+- **Demonstration Clients:** `telnet <ip> <port>` and `curl <ip>` generate local, explicitly labeled responses, not live connections.
 
 ### 7. 64-bit Long Mode Transition Architecture (`hal/longmode.c`, Phase 25)
 - **4-Level Paging Framework:** Pre-builds 4096-byte aligned PML4, PDPT, PD, and PT structures.
@@ -362,7 +364,8 @@ make run
 # 3. Run Eran OS Headlessly via COM1 Serial on stdio
 make run-cli
 
-# 4. Run Automated Kernel Verification Suite (100% automated regression tests)
+# 4. Run host core safety tests and automated kernel verification
+make test-core
 make test
 
 # 5. Run Offline AI Shell Test Suite
@@ -380,7 +383,9 @@ make clean
 
 ---
 
-## 🧪 Automated Verification Suite Results
+## 🧪 Historical Verification Suite Output (v0.4.0)
+
+This recorded output predates the core safety changes. The networking checks validate a local simulation, not network interoperability. Run the tests again for current results.
 
 ```bash
 $ make test

@@ -1,6 +1,5 @@
 #include "vfs.h"
 #include "../drivers/vga.h"
-#include "../drivers/ata.h"
 #include "../mm/heap.h"
 #include "../user/hello_elf_data.h"
 
@@ -187,7 +186,7 @@ static const char www_about_content[] =
     "<p>Architected from x86 assembly to freestanding C.</p>"
     "<h2>Subsystem Overview</h2><ul>"
     "<li>Kernel: Protected Mode and Long Mode prober</li>"
-    "<li>Filesystem: Virtual Filesystem with ATA IDE persistence</li>"
+    "<li>Filesystem: In-memory virtual filesystem (RAM-only)</li>"
     "<li>Networking: TCP RFC 793, BSD Sockets, HTTP client</li>"
     "<li>Browser: Lightweight HTML parser and document renderer</li>"
     "</ul><p><a href=\"/var/www/index.html\">Back to Home Portal</a></p>"
@@ -459,15 +458,8 @@ int vfs_write_file(const char *path, const char *data, size_t len) {
     node->data = data_buf;
     node->size = len;
 
-    // Sync to ATA storage drive
-    if (ata_is_detected()) {
-        uint8_t sector_buf[512];
-        for (int i = 0; i < 512; i++) sector_buf[i] = 0;
-        size_t to_disk = (len < 512) ? len : 512;
-        for (size_t i = 0; i < to_disk; i++) sector_buf[i] = (uint8_t)data[i];
-        ata_write_sector(1000, sector_buf);
-    }
-
+    /* RamFS does not own a mounted disk or allocated sectors.
+       Never write to arbitrary ATA LBAs from a filesystem operation. */
     return (int)len;
 }
 

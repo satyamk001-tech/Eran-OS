@@ -1,5 +1,6 @@
 #include "vmm.h"
 #include "pmm.h"
+#include "layout.h"
 #include "../drivers/vga.h"
 #include "../drivers/serial.h"
 
@@ -46,10 +47,16 @@ void vmm_init(void) {
     for (int t = 0; t < 4; t++) {
         for (int p = 0; p < 1024; p++) {
             uint32_t phys_addr = (t * 1024 + p) * PAGE_SIZE;
-            page_tables[t][p] = phys_addr | PAGE_PRESENT | PAGE_WRITE | PAGE_USER; // Kernel & user mode, present, writable
+            page_tables[t][p] = phys_addr | PAGE_PRESENT | PAGE_WRITE;
+            if (eran_user_range(phys_addr, PAGE_SIZE)) page_tables[t][p] |= PAGE_USER;
         }
         // Link Page Table into Page Directory
-        page_directory[t] = ((uint32_t)&page_tables[t][0]) | PAGE_PRESENT | PAGE_WRITE | PAGE_USER;
+        page_directory[t] = ((uint32_t)&page_tables[t][0]) | PAGE_PRESENT | PAGE_WRITE;
+        // PDE must permit user access for the tables containing the arena;
+        // individual PTEs still enforce the kernel boundary.
+        if ((uint32_t)t * 0x400000u < ERAN_USER_STACK_TOP &&
+            ((uint32_t)t + 1u) * 0x400000u > ERAN_USER_IMAGE_BASE)
+            page_directory[t] |= PAGE_USER;
     }
 
     // 3. Register Page Fault Interrupt Handler (Vector 14)
@@ -69,6 +76,10 @@ void vmm_init(void) {
 }
 
 void vmm_map_page(uint32_t virt, uint32_t phys, uint32_t flags) {
+    if ((virt | phys) & (PAGE_SIZE - 1u)) return;
+    // Never expose kernel or allocator-owned frames to Ring 3.
+    if ((flags & PAGE_USER) && (!eran_user_range(virt, PAGE_SIZE) ||
+                               !eran_user_range(phys, PAGE_SIZE))) return;
     uint32_t pd_idx = virt >> 22;
     uint32_t pt_idx = (virt >> 12) & 0x03FF;
 

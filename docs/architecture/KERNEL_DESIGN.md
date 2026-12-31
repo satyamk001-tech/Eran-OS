@@ -23,7 +23,7 @@
 | Stage 1 Bootloader (boot/boot.asm - Real Mode 16-bit)       |
 | 1. Set DS=ES=SS=0x0000, SP=0x7C00                           |
 | 2. Enable A20 Line (Fast A20 via system control port 0x92)  |
-| 3. Read Kernel sectors (40 sectors = 20KB) via INT 13h, ah=02h|
+| 3. Read Kernel sectors (360 sectors = 180 KiB) via INT 13h, ah=02h|
 |    Buffer destination: Physical address 0x10000             |
 | 4. Load Global Descriptor Table (lgdt [gdt_descriptor])     |
 | 5. Switch to 32-bit Protected Mode (CR0 |= 0x01)            |
@@ -49,13 +49,15 @@
 | `0x00000400 - 0x000004FF` | 256 B | Real Mode | BIOS Data Area (BDA) |
 | `0x00000500 - 0x00007BFF` | ~30 KB | Free RAM | Scratch / Transient boot memory |
 | `0x00007C00 - 0x00007DFF` | 512 B | Bootloader | MBR Stage 1 Boot Sector |
-| `0x00010000 - 0x0008FFFF` | 512 KB | Kernel Code | Compiled Kernel Binary (`kernel.bin`) |
-| `0x00090000 - 0x0009FFFF` | 64 KB | Kernel Stack | Initial Execution Stack (`0x90000`) |
+| `0x00010000 - 0x0008EFFF` | Reserved | Kernel Code | Kernel binary and static data; linker checks stack boundary |
+| `0x0008F000 - 0x0008FFFF` | 4 KiB | Kernel Stack | Initial stack grows down from `0x90000` |
 | `0x000A0000 - 0x000BFFFF` | 128 KB | Memory-Mapped I/O | Video Display RAM (Text Mode `0xB8000`) |
 | `0x000C0000 - 0x000FFFFF` | 256 KB | ROM | Video BIOS and Motherboard BIOS |
-| `0x00100000 - 0x001FFFFF` | 1 MB | Physical PMM | Physical Memory Bitmap Tracker |
-| `0x00200000 - 0x005FFFFF` | 4 MB | Dynamic Heap | Kernel Dynamic Memory Pool (`kmalloc`/`kfree`) |
-| `0x00600000 - 0x01FFFFFF` | 26 MB | Page Frames | Dynamic Page Allocator & User Memory Space |
+| `0x00100000 - 0x002FFFFF` | 2 MiB | Reserved | Bootstrap space; VMM diagnostic page at `0x002FF000` |
+| `0x00300000 - 0x007EFFFF` | 4.94 MiB | User image | Fixed-address ELF32 load arena |
+| `0x007F0000 - 0x007FFFFF` | 64 KiB | User stack | Reserved stack; top at 8 MiB |
+| `0x00800000 - 0x00BFFFFF` | 4 MiB | Kernel heap | Never returned by PMM or mapped as user-accessible |
+| `0x00C00000 - 0x01FFFFFF` | 20 MiB | Page frames | PMM-managed free physical memory |
 
 ---
 
@@ -66,8 +68,8 @@
 - **Tracking Structure**: Linear bit array where `1 = Allocated`, `0 = Free`
 - **Total Tracked Frames**: 8,192 frames across 32 MB physical RAM
 - **Allocation Primitives**:
-  - `pmm_alloc_page()`: Scans bitmap using bitwise test-and-set for first free frame ($O(1)$ amortized word search).
-  - `pmm_free_page(void* addr)`: Clears corresponding bit index in bitmap.
+  - `pmm_alloc_page()`: Scans bitmap for a free frame above the fixed reservations.
+  - `pmm_free_page(uint32_t addr)`: Releases an allocated aligned frame; reserved, invalid, and duplicate frees are ignored.
 
 ### B. Virtual Memory Manager (VMM - Two-Level Paging)
 - **Directory Layout**: 1,024 Page Directory Entries (PDE), each referencing a Page Table.
@@ -75,10 +77,10 @@
 - **Hardware Configuration**:
   - `CR3` register loaded with physical address of Page Directory (`0x1000` aligned).
   - Paging activated via Control Register 0: `CR0.PG = 1` (`or eax, 0x80000000`).
-- **Initial Mapping**: Lower 16 MB identity mapped (`Virtual 0x00000000 - 0x00FFFFFF` $\rightarrow$ `Physical 0x00000000 - 0x00FFFFFF`) with Supervisor read/write permissions.
+- **Initial Mapping**: Lower 16 MB identity mapped (`Virtual 0x00000000 - 0x00FFFFFF` $\rightarrow$ `Physical 0x00000000 - 0x00FFFFFF`) with supervisor read/write permissions except for the dedicated fixed-address user arena.
 
 ### C. Kernel Dynamic Heap (`kmalloc` / `kfree`)
-- **Base Address**: `0x00200000` (2 MB physical mark)
+- **Base Address**: `0x00800000` (8 MiB physical mark)
 - **Heap Size**: 4 MB contiguous pool
 - **Algorithm**: Linked-list boundary tag allocator with split and coalesce mechanisms to prevent memory fragmentation.
 
@@ -98,13 +100,13 @@ The kernel initializes 6 hardware descriptors:
 ### B. System Call ABI (Software Interrupt `0x80`)
 User-space programs transition to Ring 0 via `int 0x80`:
 - **`EAX`**: Syscall Number
+  - `0x00` (`SYS_YIELD`): Yield the CPU
   - `0x01` (`SYS_EXIT`): Terminate active process
-  - `0x02` (`SYS_FORK`): Fork child process
-  - `0x03` (`SYS_READ`): Read data from VFS file descriptor
-  - `0x04` (`SYS_WRITE`): Write data to stdout/serial
-  - `0x05` (`SYS_YIELD`): Voluntarily yield CPU time slice
-  - `0x06` (`SYS_GETPID`): Retrieve current Process ID
-  - `0x07` (`SYS_SLEEP`): Sleep for $N$ PIT timer ticks
+  - `0x02` (`SYS_WRITE`): Write a NUL-terminated string (Ring 3: at most 4 KiB including NUL)
+  - `0x03` (`SYS_READ`): Reserved, not implemented
+  - `0x04` (`SYS_GETPID`): Retrieve process ID
+  - `0x05` (`SYS_UPTIME`): Get uptime
+  - `0x06` (`SYS_DEVINFO`): Get PCI device count
 - **`EBX`**: First Parameter
 - **`ECX`**: Second Parameter
 - **`EDX`**: Third Parameter

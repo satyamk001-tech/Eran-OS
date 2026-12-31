@@ -26,8 +26,12 @@
 | **19** | Security & Hardening | **COMPLETED** | Path traversal sandbox validation (`../` rejection), destructive action confirmation, Ring 0/3 isolation. |
 | **20** | Hardware & Long Mode Probe | **COMPLETED** | CPUID feature detector, instruction set enumerator (FPU, TSC, APIC, SSE-AVX), 64-bit Long Mode capability test. |
 | **21** | ELF32 Executable Binary Loader | **COMPLETED** | Dynamic ELF32 parser (`elf.c`), Program Header loader (`PT_LOAD`), Ring 3 `enter_user_mode`, sample `/bin/hello.elf` (`run`). |
-| **22** | Persistent & Writable Filesystem | **COMPLETED** | VFS file creation (`touch`), directory creation (`mkdir`), write operations (`write`), deletion (`rm`), and ATA PIO block syncing. |
+| **22** | Writable Filesystem | **RAM PROTOTYPE** | File operations remain in memory; persistent disk-backed storage is future work. |
 | **23** | PS/2 Mouse Driver & GUI Cursor | **COMPLETED** | 8042 PS/2 auxiliary mouse on IRQ 12, 3-byte relative motion stream decoder, and desktop graphical cursor sprite (`mouse`). |
-| **24** | TCP Stream Protocol & BSD Sockets | **COMPLETED** | RFC 793 TCP state machine (`CLOSED`->`SYN_SENT`->`ESTABLISHED`), sequence/ACK tracking, socket pool, `telnet`, and HTTP `curl`. |
+| **24** | TCP Stream Protocol & BSD Sockets | **SIMULATION** | Socket/state-machine demonstration and synthetic HTTP fixture; wire-level TCP is future work. |
 | **25** | 64-bit Long Mode Transition | **COMPLETED** | 4-Level Paging framework (PML4, PDPT, PD, PT), PAE activation ready, EFER MSR LME prober (`longmode` / `x86_64`). |
 | **26** | Embedded Micro-Neural Model | **COMPLETED** | Dense(32)->Dense(16, ReLU)->Dense(8, Softmax) quantized neural inference engine with multi-turn conversation memory (`aineural`). |
+
+## Next stage
+
+See [Core safety candidate and release roadmap](next-stage.md).

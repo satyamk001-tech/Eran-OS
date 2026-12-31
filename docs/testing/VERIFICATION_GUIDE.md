@@ -28,7 +28,7 @@ python3 tools/test_kernel.py
 | **IDT & PIC** | Remap master/slave PIC (0x20-0x2F), 32 CPU traps | Log: `IDT active (32 CPU Exceptions + 16 IRQs remapped)` |
 | **PIT Timer & Keyboard** | 8254 Timer at 100 Hz, PS/2 Keyboard IRQ 1 | Log: `Initializing 8254 PIT Timer (100 Hz)` |
 | **Physical Memory (PMM)** | 32 MB RAM bitmap allocator tracking 8,192 frames | Log: `PMM initialized` |
-| **Kernel Heap Allocator** | 4 MB contiguous heap pool initialized at `0x200000` | Log: `Kernel Heap initialized` |
+| **Kernel Heap Allocator** | 4 MB contiguous heap pool initialized at `0x800000` | Log: `Kernel Heap initialized` |
 | **Virtual Memory (VMM)** | Two-level paging active (`CR0.PG = 1`), 16MB identity | Log: `VMM Paging active (CR0.PG=1, lower 16MB identity mapped)` |
 | **Syscall Gate** | Software Interrupt `0x80` dispatcher online | Log: `System call dispatcher active` |
 | **Multitasking Scheduler** | Round-robin scheduler active with PID 0 and PID 1 | Log: `Multitasking scheduler active` |
@@ -77,3 +77,7 @@ make debug
 | ACPI Power Management | **PARTIALLY WORKING** | RSDP table pointer discovery and checksum validation |
 | Interactive Shell & Utilities | **WORKING** | 35+ commands (`help`, `ls`, `cat`, `mem`, `pci`, `ping`, `desktop`, `run`) |
 | ELF Binary Loader | **PARTIALLY WORKING** | ELF32 header verification, section loading, Ring 3 jump |
+
+## Core safety regression suite
+
+Run `make test-core` to compile and execute host-side checks against the production PMM and ELF validator, including malformed ELF files and reserved-frame boundaries. This is complementary to QEMU boot validation, not a substitute for it.

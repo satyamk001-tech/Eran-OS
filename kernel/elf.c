@@ -1,5 +1,5 @@
 #include "elf.h"
-#include "gdt.h"
+#include "../mm/layout.h"
 #include "../drivers/vga.h"
 #include "../process/process.h"
 
@@ -12,18 +12,6 @@ static void elf_process_wrapper(void) {
     enter_user_mode(elf_entry_target, elf_stack_target);
 }
 
-int elf_validate(const void *buffer, size_t size) {
-    if (!buffer || size < sizeof(elf32_header_t)) return 0;
-
-    const elf32_header_t *hdr = (const elf32_header_t *)buffer;
-    if (*(const uint32_t *)hdr->e_ident != ELF_MAGIC) return 0;
-    if (hdr->e_ident[4] != 1) return 0; // 32-bit architecture
-    if (hdr->e_ident[5] != 1) return 0; // Little endian
-    if (hdr->e_machine != EM_386) return 0; // x86
-
-    return 1;
-}
-
 int elf_load_and_run(const void *buffer, size_t size) {
     if (!elf_validate(buffer, size)) {
         kprintf("elf: Invalid ELF32 binary executable!\n");
@@ -32,6 +20,12 @@ int elf_load_and_run(const void *buffer, size_t size) {
 
     const elf32_header_t *hdr = (const elf32_header_t *)buffer;
     const uint8_t *file_bytes = (const uint8_t *)buffer;
+
+    /* The loader currently supports one fixed-address user program at a time.
+       Clear its reserved arena before loading another program. */
+    volatile uint8_t *arena = (volatile uint8_t *)ERAN_USER_IMAGE_BASE;
+    for (uint32_t i = 0; i < ERAN_USER_STACK_TOP - ERAN_USER_IMAGE_BASE; ++i)
+        arena[i] = 0;
 
     kprintf("[ELF] Loading 32-bit executable...\n");
     kprintf("[ELF] Entry Point: 0x%x, Program Headers: %u\n", hdr->e_entry, hdr->e_phnum);
@@ -56,11 +50,8 @@ int elf_load_and_run(const void *buffer, size_t size) {
         }
     }
 
-    // Set kernel TSS stack for safe interrupt returns from user mode
-    tss_set_stack(0x00090000);
-
-    // Prepare user mode stack at 0x00800000 (8 MB Mark)
-    uint32_t user_stack = 0x00800000;
+    // The scheduler sets TSS.esp0 to the selected process kernel stack.
+    uint32_t user_stack = ERAN_USER_STACK_TOP;
 
     kprintf("[ELF] Spawning Ring 3 process for user binary (CS=0x1B, DS=0x23)...\n");
 
@@ -79,6 +70,13 @@ int elf_load_and_run(const void *buffer, size_t size) {
         process_yield();
     }
 
+    if (proc->state != PROCESS_TERMINATED) {
+        /* The calling task is running on this single-core scheduler; the
+           timed-out program must never resume after its arena is reused. */
+        proc->state = PROCESS_TERMINATED;
+        kprintf("elf: Process PID %d exceeded its execution budget.\n", proc->pid);
+        return -1;
+    }
     kprintf("[ELF] Process PID %d finished execution.\n", proc->pid);
     return 0;
 }

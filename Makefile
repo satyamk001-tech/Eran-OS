@@ -10,7 +10,7 @@ QEMU       := qemu-system-i386
 PYTHON     := python3
 
 CFLAGS     := -m32 -ffreestanding -fno-pie -fno-pic -fno-stack-protector \
-              -nostdlib -O2 -Wall -Wextra -I.
+              -nostdlib -O2 -Wall -Wextra -I. -MMD -MP
 
 BUILD_DIR  := build
 BOOT_DIR   := boot
@@ -40,6 +40,7 @@ KERNEL_OBJS := $(BUILD_DIR)/entry.o \
                $(BUILD_DIR)/pic.o \
                $(BUILD_DIR)/syscall.o \
                $(BUILD_DIR)/elf.o \
+               $(BUILD_DIR)/elf_validate.o \
                $(BUILD_DIR)/process.o \
                $(BUILD_DIR)/shell.o \
                $(BUILD_DIR)/vga.o \
@@ -70,7 +71,10 @@ KERNEL_OBJS := $(BUILD_DIR)/entry.o \
                $(BUILD_DIR)/space_impact.o \
                $(BUILD_DIR)/vfs.o
 
-.PHONY: all dirs clean run run-cli debug test test-ai run-ai help
+.DEFAULT_GOAL := all
+-include $(KERNEL_OBJS:.o=.d)
+
+.PHONY: all dirs clean run run-cli debug test test-ai test-ui test-linux test-core run-ai help
 
 all: dirs $(IMG_FILE)
 
@@ -118,6 +122,10 @@ $(BUILD_DIR)/syscall.o: $(KERNEL_DIR)/syscall.c | dirs
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/elf.o: $(KERNEL_DIR)/elf.c | dirs
+	@echo "  [CC]   $< -> $@"
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/elf_validate.o: $(KERNEL_DIR)/elf_validate.c | dirs
 	@echo "  [CC]   $< -> $@"
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -242,6 +250,12 @@ $(KERNEL_BIN): $(KERNEL_OBJS) $(KERNEL_DIR)/linker.ld
 	@echo "  [LD]   Linking Kernel: $@"
 	$(LD) -m elf_i386 -T $(KERNEL_DIR)/linker.ld --oformat binary -o $@ $(KERNEL_OBJS)
 
+	@SIZE=$$(wc -c < "$@"); \
+	if [ "$$SIZE" -gt $$((360 * 512)) ]; then \
+		echo "ERROR: Kernel binary exceeds the bootloader's 180 KiB capacity."; \
+		rm -f "$@"; exit 1; \
+	fi
+
 # 5. Construct 1.44MB Bootable Operating System Image
 $(IMG_FILE): $(BOOT_BIN) $(KERNEL_BIN)
 	@echo "  [IMG]  Creating bootable OS floppy image: $@"
@@ -260,6 +274,11 @@ run-cli: all
 # Run with GDB Debug Server (waits on localhost:1234)
 debug: all
 	$(QEMU) -drive format=raw,if=floppy,file=$(IMG_FILE) -net nic,model=e1000 -net user -s -S
+
+# Run host-side regression tests without booting or requiring QEMU.
+test-core: | dirs
+	$(CC) -std=c11 -Wall -Wextra -Werror -I. tools/test_core.c mm/pmm.c kernel/elf_validate.c -o $(BUILD_DIR)/test_core
+	$(BUILD_DIR)/test_core
 
 # Run Kernel Automated Test Suite
 test: all
@@ -293,6 +312,7 @@ help:
 	@echo "  run-cli   - Launch Eran OS headlessly with COM1 serial on stdio"
 	@echo "  debug     - Launch QEMU with GDB server on localhost:1234"
 	@echo "  test      - Run automated kernel regression test suite"
+	@echo "  test-core - Run host memory-layout and ELF safety regression tests"
 	@echo "  test-ai   - Run offline AI Shell test suite"
 	@echo "  test-ui   - Run graphical desktop UI test suite"
 	@echo "  test-linux- Run Mini Linux & Web Browser test suite"
